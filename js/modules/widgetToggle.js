@@ -17,12 +17,16 @@ const WidgetToggle = (() => {
     const isActive = btn?.classList.contains('active');
     const newState = !isActive;
 
-    if (btn) btn.classList.toggle('active', newState);
-    apply(id, newState);
+    setWidget(id, newState);
+  }
 
-    // Persist
+  function setWidget(id, visible) {
+    const btn = document.querySelector(`.widget-toggle-btn[data-widget="${id}"]`);
+    if (btn) btn.classList.toggle('active', visible);
+    apply(id, visible);
+
     const saved = Store.get('widgetVisibility', {});
-    saved[id] = newState;
+    saved[id] = visible;
     Store.set('widgetVisibility', saved);
   }
 
@@ -40,5 +44,5 @@ const WidgetToggle = (() => {
     });
   }
 
-  return { init };
+  return { init, setWidget };
 })();

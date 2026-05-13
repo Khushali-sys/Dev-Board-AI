@@ -37,10 +37,11 @@
     News.init();
     DragDrop.init();
     WidgetToggle.init();
+    initAI();
     initShortcuts();
 
     console.log(
-      '%c DevBoard v' + CONFIG.APP_VERSION + ' %c Loaded ✓ ',
+      '%c DevBoard v' + CONFIG.APP_VERSION + ' %c Loaded ',
       'background:#7fff6e;color:#0d0d14;font-weight:700;padding:4px 8px;border-radius:4px 0 0 4px',
       'background:#1e1e2a;color:#7fff6e;padding:4px 8px;border-radius:0 4px 4px 0',
     );
@@ -59,7 +60,7 @@
           taskInput.focus();
           taskInput.select();
         }
-        Toast.info('⌨ Task input focused (Ctrl+K)');
+        Toast.info('Task input focused (Ctrl+K)');
       }
 
       if ((event.ctrlKey || event.metaKey) && event.key === 'n') {
@@ -70,6 +71,72 @@
         }
       }
     });
+  }
+
+  function initAI() {
+    if (!window.AICore) return;
+
+    renderAIToolbar();
+
+    const services = {
+      tasks: Tasks,
+      pomodoro: Pomodoro,
+      widgetToggle: WidgetToggle,
+    };
+
+    const productivityCoach = new AIProductivityCoach({
+      tasksModule: Tasks,
+      pomodoroModule: Pomodoro,
+    });
+
+    const focusMode = new AIFocusMode({
+      widgetToggle: WidgetToggle,
+      pomodoroModule: Pomodoro,
+    });
+
+    const standupGenerator = new AIStandupGenerator({
+      tasksModule: Tasks,
+      pomodoroModule: Pomodoro,
+    });
+
+    const taskBreakdown = new AITaskBreakdown(Tasks);
+
+    const commandCenter = new AICommandCenter({
+      ...services,
+      productivityCoach,
+      focusMode,
+      standupGenerator,
+    });
+
+    document.getElementById('btn-ai-command')?.addEventListener('click', () => commandCenter.toggle());
+    document.getElementById('btn-ai-breakdown')?.addEventListener('click', () => taskBreakdown.open());
+    document.getElementById('btn-ai-coach')?.addEventListener('click', () => productivityCoach.open());
+    document.getElementById('btn-ai-focus')?.addEventListener('click', () => focusMode.toggle());
+    document.getElementById('btn-ai-standup')?.addEventListener('click', () => standupGenerator.open());
+
+    window.DevBoardAI = {
+      commandCenter,
+      taskBreakdown,
+      productivityCoach,
+      focusMode,
+      standupGenerator,
+    };
+  }
+
+  function renderAIToolbar() {
+    if (document.getElementById('aiToolbar')) return;
+
+    const toolbar = document.createElement('div');
+    toolbar.id = 'aiToolbar';
+    toolbar.className = 'ai-toolbar';
+    toolbar.innerHTML = `
+      <button class="ai-toolbar__btn" id="btn-ai-command"><span class="ai-toolbar__icon">AI</span><span>Command</span></button>
+      <button class="ai-toolbar__btn" id="btn-ai-breakdown"><span class="ai-toolbar__icon">+</span><span>Breakdown</span></button>
+      <button class="ai-toolbar__btn" id="btn-ai-coach"><span class="ai-toolbar__icon">C</span><span>Coach</span></button>
+      <button class="ai-toolbar__btn" id="btn-ai-focus"><span class="ai-toolbar__icon">F</span><span>Focus</span></button>
+      <button class="ai-toolbar__btn" id="btn-ai-standup"><span class="ai-toolbar__icon">S</span><span>Standup</span></button>
+    `;
+    document.body.appendChild(toolbar);
   }
 
   if (document.readyState === 'loading') {

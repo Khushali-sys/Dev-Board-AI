@@ -15,6 +15,8 @@ const Pomodoro = (() => {
   let isRunning = false;
   let isFocus = true;
   let interval = null;
+  let sessionStartedAt = null;
+  let currentSessionMinutes = CONFIG.POMODORO_FOCUS;
 
   function format(secs) {
     const minutes = Math.floor(secs / 60);
@@ -37,9 +39,25 @@ const Pomodoro = (() => {
     if (timerEl) timerEl.classList.remove('running');
   }
 
+  function saveHistory(durationMinutes) {
+    const history = Store.get('pomodoroHistory', []);
+    history.push({
+      startedAt: sessionStartedAt || new Date().toISOString(),
+      endedAt: new Date().toISOString(),
+      duration: durationMinutes,
+      type: isFocus ? 'focus' : 'break',
+    });
+    Store.set('pomodoroHistory', history);
+  }
+
   function finishCycle() {
+    if (isFocus) {
+      saveHistory(currentSessionMinutes);
+      emit('pomodoro:completed', { duration: currentSessionMinutes });
+    }
+
     stopTimer();
-    Toast.info(isFocus ? '🍅 Focus done! Take a break.' : '⚡ Break over! Back to work.');
+    Toast.info(isFocus ? 'Focus done! Take a break.' : 'Break over! Back to work.');
 
     if ('Notification' in window && Notification.permission === 'granted') {
       new Notification('DevBoard - Pomodoro', {
@@ -48,8 +66,10 @@ const Pomodoro = (() => {
     }
 
     isFocus = !isFocus;
+    currentSessionMinutes = isFocus ? CONFIG.POMODORO_FOCUS : CONFIG.POMODORO_BREAK;
     secondsLeft = isFocus ? FOCUS_SEC : BREAK_SEC;
-    if (startBtn) startBtn.textContent = '▶ Start';
+    sessionStartedAt = null;
+    if (startBtn) startBtn.textContent = 'Start';
     updateDisplay();
   }
 
@@ -65,7 +85,7 @@ const Pomodoro = (() => {
   function start() {
     if (isRunning) {
       stopTimer();
-      if (startBtn) startBtn.textContent = '▶ Start';
+      if (startBtn) startBtn.textContent = 'Start';
       return;
     }
 
@@ -74,16 +94,29 @@ const Pomodoro = (() => {
     }
 
     isRunning = true;
+    sessionStartedAt = sessionStartedAt || new Date().toISOString();
     interval = setInterval(tick, 1000);
-    if (startBtn) startBtn.textContent = '⏸ Pause';
+    if (startBtn) startBtn.textContent = 'Pause';
     if (timerEl) timerEl.classList.add('running');
+  }
+
+  function startSession(minutes = CONFIG.POMODORO_FOCUS) {
+    stopTimer();
+    isFocus = true;
+    currentSessionMinutes = Math.max(1, parseInt(minutes, 10) || CONFIG.POMODORO_FOCUS);
+    secondsLeft = currentSessionMinutes * 60;
+    sessionStartedAt = new Date().toISOString();
+    updateDisplay();
+    start();
   }
 
   function reset() {
     stopTimer();
     isFocus = true;
+    currentSessionMinutes = CONFIG.POMODORO_FOCUS;
+    sessionStartedAt = null;
     secondsLeft = FOCUS_SEC;
-    if (startBtn) startBtn.textContent = '▶ Start';
+    if (startBtn) startBtn.textContent = 'Start';
     updateDisplay();
   }
 
@@ -93,5 +126,15 @@ const Pomodoro = (() => {
     if (resetBtn) resetBtn.addEventListener('click', reset);
   }
 
-  return { init };
+  function getState() {
+    return {
+      isRunning,
+      isFocus,
+      secondsLeft,
+      currentSessionMinutes,
+      history: Store.get('pomodoroHistory', []),
+    };
+  }
+
+  return { init, startSession, getState };
 })();

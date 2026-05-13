@@ -52,6 +52,28 @@ const Tasks = (() => {
     Toast.success('Task added!');
   }
 
+  function addTaskFromData(taskData = {}) {
+    const text = (taskData.text || taskData.title || '').trim();
+    if (!text) return false;
+
+    const task = {
+      id: taskData.id || genId(),
+      text,
+      done: Boolean(taskData.done || taskData.completed),
+      priority: taskData.priority || 'medium',
+      createdAt: taskData.createdAt || new Date().toISOString(),
+      doneAt: taskData.doneAt || taskData.completedAt || null,
+      deadline: taskData.deadline || null,
+      category: taskData.category || 'General',
+      notes: taskData.notes || '',
+    };
+
+    tasks.unshift(task);
+    save();
+    render();
+    return task;
+  }
+
   function toggleDone(id) {
     const task = tasks.find(item => item.id === id);
     if (!task) return;
@@ -168,5 +190,9 @@ const Tasks = (() => {
     };
   }
 
-  return { init, getStats };
+  function getAll() {
+    return tasks.map(task => ({ ...task }));
+  }
+
+  return { init, getStats, addTask: addTaskFromData, getAll };
 })();
